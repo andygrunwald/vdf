@@ -39,9 +39,6 @@ func (p *Parser) scan(respectWhitespace bool) (Token, string) {
 	return tok, lit
 }
 
-// unscan pushes the previously read token back onto the buffer.
-func (p *Parser) unscan() { p.buf.n = 1 }
-
 // scanIgnoreWSAndComments ignores whitespace, end-of-line and comment tokens
 // during scanning. It returns the next token + string that is not WS, EOL or CommentDoubleSlash.
 // It loops instead of recursing, so a long run of comment lines cannot overflow the stack.
