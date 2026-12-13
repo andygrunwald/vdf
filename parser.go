@@ -39,37 +39,28 @@ func (p *Parser) scan(respectWhitespace bool) (Token, string) {
 	return tok, lit
 }
 
-// unscan pushes the previously read token back onto the buffer.
-func (p *Parser) unscan() { p.buf.n = 1 }
-
 // scanIgnoreWSAndComments ignores whitespace, end-of-line and comment tokens
-// during scanning. It returns the next token + string that is not WS, EOL or CommentDoubleSlash
+// during scanning. It returns the next token + string that is not WS, EOL or CommentDoubleSlash.
+// It loops instead of recursing, so a long run of comment lines cannot overflow the stack.
 func (p *Parser) scanIgnoreWSAndComments() (Token, string) {
-	tok, lit := p.scan(false)
+	for {
+		tok, lit := p.scan(false)
 
-	// If we have a whitespace, just continue scanning until the next token appears
-	for tok == WS || tok == EOL {
-		tok, lit = p.scan(false)
-	}
-
-	// If we have a comment, we need to drop the complete line, because
-	// the text would be detect as an ident. But the text after a "//"
-	// is part of the comment. So we ignore the complete line.
-	if tok == CommentDoubleSlash {
-		// Scan until the next line ending
-		for {
-			tok, _ = p.scan(true)
+		// The text after a "//" would scan as idents, so a comment drops the rest of its line.
+		if tok == CommentDoubleSlash {
+			for tok != EOL && tok != EOF {
+				tok, _ = p.scan(true)
+			}
+			// The scanner reports a NUL as EOF but can read past it, so EOF must stop here.
 			if tok == EOF {
 				return tok, ""
 			}
-			if tok == EOL {
-				break
-			}
+			continue
 		}
-		return p.scanIgnoreWSAndComments()
+		if tok != WS && tok != EOL {
+			return tok, lit
+		}
 	}
-
-	return tok, lit
 }
 
 // Parse is the main entry point of the vdf parser.
@@ -96,7 +87,6 @@ func (p *Parser) Parse() (map[string]any, error) {
 		return nil, fmt.Errorf("found %q, expected a curly brace as second part (to open up the first level)", lit)
 	}
 
-	p.unscan()
 	m[key], err = p.parseMap()
 	if err != nil {
 		return nil, err
@@ -117,17 +107,32 @@ func (p *Parser) scanMapKey() (Token, string, error) {
 	return Illegal, lit, nil
 }
 
+// parseMap reads a section body after its opening brace. Open sections live on a slice rather than
+// the call stack: Go aborts the process on stack exhaustion, so nesting depth may only cost heap.
+// A token that cannot start a key or a value closes the current section.
 func (p *Parser) parseMap() (map[string]any, error) {
-	m := make(map[string]any)
-	key := ""
-
-	// The first part should be a open curly brace
-	tok, _ := p.scanIgnoreWSAndComments()
-	if tok != CurlyBraceOpen {
-		return m, nil
+	type section struct {
+		m   map[string]any
+		key string // the section's name in its parent
 	}
+	open := []section{{m: make(map[string]any)}}
+
+	// closeSection ends the innermost section and reports whether it was the outermost one.
+	closeSection := func() bool {
+		done := open[len(open)-1]
+		open = open[:len(open)-1]
+		if len(open) == 0 {
+			return true
+		}
+		mergeMap(open[len(open)-1].m, done.m, done.key)
+		return false
+	}
+
 	var err error
+	key := ""
 	for {
+		m := open[len(open)-1].m
+
 		// At first: A key
 		tok, lit := p.scanIgnoreWSAndComments()
 		switch tok {
@@ -145,7 +150,10 @@ func (p *Parser) parseMap() (map[string]any, error) {
 			//			are handled by scanIgnoreWSAndComments() already
 			//	- CurlyBraceClose
 		default:
-			return m, nil
+			if closeSection() {
+				return m, nil
+			}
+			continue
 		}
 
 		// After this: A value or a map again
@@ -159,17 +167,14 @@ func (p *Parser) parseMap() (map[string]any, error) {
 		case Ident:
 			m[key] = lit
 		case CurlyBraceOpen:
-			p.unscan()
-			m1, err := p.parseMap()
-			if err != nil {
-				return nil, err
-			}
-			mergeMap(m, m1, key)
+			open = append(open, section{m: make(map[string]any), key: key})
 
 			// The default statement would also cover tokens like:
 			//	- CurlyBraceClose
 		default:
-			return m, nil
+			if closeSection() {
+				return m, nil
+			}
 		}
 	}
 }
