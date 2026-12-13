@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // Parser represents a parser.
@@ -39,9 +40,11 @@ func (p *Parser) scan(respectWhitespace bool) (Token, string) {
 	return tok, lit
 }
 
+// unscan pushes the most recently read token back onto the buffer.
+func (p *Parser) unscan() { p.buf.n = 1 }
+
 // scanIgnoreWSAndComments ignores whitespace, end-of-line and comment tokens
 // during scanning. It returns the next token + string that is not WS, EOL or CommentDoubleSlash.
-// It loops instead of recursing, so a long run of comment lines cannot overflow the stack.
 func (p *Parser) scanIgnoreWSAndComments() (Token, string) {
 	for {
 		tok, lit := p.scan(false)
@@ -66,29 +69,22 @@ func (p *Parser) scanIgnoreWSAndComments() (Token, string) {
 // Parse is the main entry point of the vdf parser.
 // If parsed the complete VDF content and returns
 // a map as a key / value pair.
-// The value is a string (normal value) or a map[string]any
+// The value is a string (normal value) or a map[string]interface{}
 // again if there is a nested structure.
 func (p *Parser) Parse() (map[string]any, error) {
 	m := make(map[string]any)
-	key := ""
 
 	// The first part is a simple ident (as a main map key)
-	tok, lit, err := p.scanMapKey()
+	tok, lit, err := p.scanString()
 	if err != nil {
 		return nil, err
-	}
-	if p.s.err != nil {
-		return nil, p.s.err
 	}
 	if tok != Ident {
 		return nil, fmt.Errorf("found %q, expected an ident as a first part", lit)
 	}
-	key = lit
+	key := lit
 
 	tok, lit = p.scanIgnoreWSAndComments()
-	if p.s.err != nil {
-		return nil, p.s.err
-	}
 	if tok != CurlyBraceOpen {
 		return nil, fmt.Errorf("found %q, expected a curly brace as second part (to open up the first level)", lit)
 	}
@@ -100,111 +96,117 @@ func (p *Parser) Parse() (map[string]any, error) {
 	return m, nil
 }
 
-func (p *Parser) scanMapKey() (Token, string, error) {
-	tok, lit := p.scanIgnoreWSAndComments()
-
-	// Get the key
-	if tok == QuotationMark {
-		return p.scanIdentSurroundedQuotationMark()
-	} else if tok == Ident {
-		return tok, lit, nil
+// scanString returns the next quoted or bare string as an Ident, or the next structural token.
+// A bare platform conditional such as [$WIN32] is skipped: the map has no way to hold one, and
+// the package does not pick a platform, so the entry it guards is kept.
+func (p *Parser) scanString() (Token, string, error) {
+	for {
+		tok, lit := p.scanIgnoreWSAndComments()
+		switch tok {
+		case QuotationMark:
+			return p.scanIdentSurroundedQuotationMark()
+		case Ident, Illegal, EscapeSequence:
+			if bare := p.scanBare(lit); !isConditional(bare) {
+				return Ident, bare, nil
+			}
+		case EOF, WS, EOL, CurlyBraceOpen, CurlyBraceClose, CommentDoubleSlash:
+			return tok, lit, nil
+		}
 	}
+}
 
-	return Illegal, lit, nil
+func isConditional(bare string) bool {
+	return strings.HasPrefix(bare, "[") && strings.HasSuffix(bare, "]")
+}
+
+// scanBare reads the rest of an unquoted string. Like Valve's KeyValues reader, it runs to the next
+// whitespace, quotation mark or curly brace and keeps every other character, backslashes included.
+func (p *Parser) scanBare(first string) string {
+	var buf bytes.Buffer
+	buf.WriteString(first)
+	for {
+		tok, lit := p.scan(true)
+		switch tok {
+		case Ident, Illegal, EscapeSequence, CommentDoubleSlash:
+			buf.WriteString(lit)
+		case EOF, WS, EOL, QuotationMark, CurlyBraceOpen, CurlyBraceClose:
+			p.unscan()
+			return buf.String()
+		}
+	}
 }
 
 // parseMap reads a section body after its opening brace. Open sections live on a slice rather than
 // the call stack: Go aborts the process on stack exhaustion, so nesting depth may only cost heap.
-// A token that cannot start a key or a value closes the current section.
 func (p *Parser) parseMap() (map[string]any, error) {
 	type section struct {
 		m   map[string]any
 		key string // the section's name in its parent
 	}
 	open := []section{{m: make(map[string]any)}}
-
-	// closeSection ends the innermost section and reports whether it was the outermost one.
-	closeSection := func() bool {
-		done := open[len(open)-1]
-		open = open[:len(open)-1]
-		if len(open) == 0 {
-			return true
-		}
-		mergeMap(open[len(open)-1].m, done.m, done.key)
-		return false
-	}
-
-	var err error
-	key := ""
 	for {
 		m := open[len(open)-1].m
 
 		// At first: A key
-		tok, lit := p.scanIgnoreWSAndComments()
+		tok, key, err := p.scanString()
+		if err != nil {
+			return nil, err
+		}
 		switch tok {
-		case QuotationMark:
-			_, key, err = p.scanIdentSurroundedQuotationMark()
-			if err != nil {
-				return nil, err
-			}
 		case Ident:
-			key = lit
-
-			// The default statement would also cover tokens like:
-			//	- CommentDoubleSlash
-			//		|-> Should in theory never happen, because comments
-			//			are handled by scanIgnoreWSAndComments() already
-			//	- CurlyBraceClose
-		default:
-			if tok == EOF && p.s.err != nil {
-				return nil, p.s.err
+		case CurlyBraceClose:
+			done := open[len(open)-1]
+			open = open[:len(open)-1]
+			if len(open) == 0 {
+				return done.m, nil
 			}
-			if closeSection() {
-				return m, nil
-			}
+			mergeMap(open[len(open)-1].m, done.m, done.key)
 			continue
+		case EOF:
+			return nil, p.eofError()
+		case Illegal, WS, EOL, CurlyBraceOpen, QuotationMark, EscapeSequence, CommentDoubleSlash:
+			return nil, fmt.Errorf("%w: unexpected %q where a key was expected", ErrNotValidFormat, key)
 		}
 
 		// After this: A value or a map again
-		tok, lit = p.scanIgnoreWSAndComments()
+		tok, lit, err := p.scanString()
+		if err != nil {
+			return nil, err
+		}
 		switch tok {
-		case QuotationMark:
-			_, m[key], err = p.scanIdentSurroundedQuotationMark()
-			if err != nil {
-				return nil, err
-			}
 		case Ident:
 			m[key] = lit
 		case CurlyBraceOpen:
 			open = append(open, section{m: make(map[string]any), key: key})
-
-			// The default statement would also cover tokens like:
-			//	- CurlyBraceClose
-		default:
-			if tok == EOF && p.s.err != nil {
-				return nil, p.s.err
-			}
-			if closeSection() {
-				return m, nil
-			}
+		case EOF:
+			return nil, p.eofError()
+		case Illegal, QuotationMark, EscapeSequence, WS, EOL, CurlyBraceClose, CommentDoubleSlash:
+			return nil, fmt.Errorf("%w: unexpected %q where the value of %q was expected", ErrNotValidFormat, lit, key)
 		}
 	}
+}
+
+// eofError reports input that ends inside a section: a read error if one stopped the scanner, else a truncated document.
+func (p *Parser) eofError() error {
+	if p.s.err != nil {
+		return p.s.err
+	}
+
+	return fmt.Errorf("%w: unexpected end of input inside a section", ErrNotValidFormat)
 }
 
 func (p *Parser) scanIdentSurroundedQuotationMark() (Token, string, error) {
 	var buf bytes.Buffer
 	escaped := false
-	terminated := false
 	for {
 		tok, lit := p.scan(true)
-		if tok == EOF && !terminated {
+		if tok == EOF {
 			if p.s.err != nil {
 				return tok, "", p.s.err
 			}
 			return tok, "", ErrNotValidFormat
 		}
 		if tok == QuotationMark && !escaped {
-			terminated = true
 			// We don`t unscan here, because
 			// we don`t need this quotation mark anymore.
 			break
@@ -237,17 +239,31 @@ func (p *Parser) scanIdentSurroundedQuotationMark() (Token, string, error) {
 	return Ident, buf.String(), nil
 }
 
-// VDF files can contain duplicates of keys, when this occurs we need to merge the existing map and the returned map
+// VDF files can contain duplicate sections; like Valve's KeyValues, they merge recursively.
+// Later scalar keys win over earlier ones, and when a section and a scalar share a name the later one wins.
 func mergeMap(m, r map[string]any, key string) map[string]any {
-	if _, ok := m[key]; !ok {
-		m[key] = r
+	if t, ok := m[key].(map[string]any); ok {
+		mergeInto(t, r)
 	} else {
-		for k, v := range r {
-			if t, ok := m[key].(map[string]any); ok {
-				t[k] = v
-			}
-		}
+		m[key] = r
 	}
 
 	return m
+}
+
+func mergeInto(dst, src map[string]any) {
+	type pair struct{ dst, src map[string]any }
+	for pending := []pair{{dst, src}}; len(pending) > 0; {
+		next := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		for k, v := range next.src {
+			sv, srcIsMap := v.(map[string]any)
+			dv, dstIsMap := next.dst[k].(map[string]any)
+			if srcIsMap && dstIsMap {
+				pending = append(pending, pair{dv, sv})
+			} else {
+				next.dst[k] = v
+			}
+		}
+	}
 }
