@@ -25,6 +25,3 @@ _testmain.go
 
 # Code coverage
 coverage.txt
-
-# Fuzzing
-testdata/fuzz
