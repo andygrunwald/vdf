@@ -3,13 +3,16 @@
 [![GoDoc](https://pkg.go.dev/badge/github.com/andygrunwald/vdf/v2?utm_source=godoc)](https://pkg.go.dev/github.com/andygrunwald/vdf/v2)
 [![Go Report Card](https://img.shields.io/badge/go%20report-A+-brightgreen.svg?style=flat)](https://goreportcard.com/report/github.com/andygrunwald/vdf/v2)
 
-A Lexer and Parser for [Valves Data Format (known as vdf)](https://developer.valvesoftware.com/wiki/KeyValues) written in Go.
+A Lexer, Parser and Writer for [Valves Data Format (known as vdf)](https://developer.valvesoftware.com/wiki/KeyValues) written in Go.
 
 ## Table of Contents
 
 - [Table of Contents](#table-of-contents)
 - [Installation](#installation)
 - [Usage](#usage)
+	- [Parsing](#parsing)
+	- [Writing](#writing)
+	- [Parsing behavior](#parsing-behavior)
 - [API-Documentation](#api-documentation)
 - [Development](#development)
 	- [Unit testing](#unit-testing)
@@ -28,6 +31,8 @@ $ go get github.com/andygrunwald/vdf/v2
 ```
 
 ## Usage
+
+### Parsing
 
 Given a file named [`gamestate_integration_consolesample.cfg`](testdata/gamestate_integration_consolesample.cfg) with content:
 
@@ -85,6 +90,38 @@ map[
 	]
 ]
 ```
+
+### Writing
+
+`vdf.Write` renders a map in the shape `Parse` returns back as VDF text.
+Parsing the output yields the same map again, so you can read a file, change it and write it back:
+
+```go
+m, err := vdf.NewParser(f).Parse()
+if err != nil {
+	panic(err)
+}
+
+m["Console Sample v.1"].(map[string]any)["timeout"] = "10.0"
+
+if err := vdf.Write(os.Stdout, m); err != nil {
+	panic(err)
+}
+```
+
+The map must hold exactly one root key whose value is a map, and every other value must be a `string` or a `map[string]any`.
+Otherwise `Write` returns `vdf.ErrUnsupportedValue` and writes nothing.
+Keys are written in sorted order, so equal maps produce equal output.
+
+### Parsing behavior
+
+The parser follows Valve's KeyValues reader:
+
+- **Invalid input is an error, never a partial result.** An unterminated section, a key without a value or a stray token returns `vdf.ErrNotValidFormat`; a failing reader returns its read error.
+- **Unquoted strings** run to the next whitespace, quotation mark or curly brace, so values like `5.0`, `-1` or `|gameinfo_path|.` are read whole.
+- **Platform conditionals** such as `[$WIN32]` are skipped. The entry they guard is kept, whatever the platform.
+- **Duplicate sections are merged recursively.** For duplicate keys, the later value wins.
+- `//` comments, a UTF-8 byte order mark and `\r\n` line endings are supported.
 
 ## API-Documentation
 
