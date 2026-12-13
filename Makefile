@@ -28,21 +28,25 @@ test-coverage: ## Runs all unit tests + gathers code coverage
 test-coverage-html: test-coverage ## Runs all unit tests + gathers code coverage + displays them in your default browser
 	go tool cover -html=coverage.txt
 
-.PHONY: test-fuzzing
-test-fuzzing: ## Runs all fuzzing tests (dev version: 60s timeout, system default settings for num worker)
-	go test -fuzz=FuzzScanner_ScanWithoutWhitespace -fuzztime 60s
-	go test -fuzz=FuzzScanner_ScanWithWhitespace -fuzztime 60s
-	go test -fuzz=FuzzParser_Parse -fuzztime 60s
+# Total time budget for `make fuzz` in minutes, split evenly across all fuzz tests.
+FUZZ_MINUTES ?= 3
 
-.PHONY: test-fuzzing-ci
-test-fuzzing-ci: ## Runs all fuzzing tests (ci version: 45s timeout, 1 worker)
-	go test -fuzz=FuzzScanner_ScanWithoutWhitespace -fuzztime 45s -parallel 1
-	go test -fuzz=FuzzScanner_ScanWithWhitespace -fuzztime 45s -parallel 1
-	go test -fuzz=FuzzParser_Parse -fuzztime 45s -parallel 1
-
-.PHONY: init-fuzzing
-init-fuzzing: ## Initializes the fuzzing data by clonsing the fuzzing corpus from andygrunwald/vdf-fuzzing-corpus
-	git clone https://github.com/andygrunwald/vdf-fuzzing-corpus.git testdata/fuzz
+.PHONY: fuzz
+fuzz: ## Runs all fuzz tests for FUZZ_MINUTES minutes in total (default: 3) and stores new corpus entries in testdata/fuzz
+	@targets=$$(go test -list '^Fuzz' . | grep '^Fuzz'); \
+	count=$$(echo "$$targets" | wc -l | tr -d ' '); \
+	seconds=$$(( $(FUZZ_MINUTES) * 60 / count )); \
+	[ "$$seconds" -gt 0 ] || seconds=1; \
+	cache="$$(go env GOCACHE)/fuzz/$$(go list -m)"; \
+	for t in $$targets; do \
+		echo "==> Fuzzing $$t for $${seconds}s"; \
+		go test -run='^$$' -fuzz="^$${t}$$" -fuzztime="$${seconds}s" . || exit 1; \
+		if [ -d "$$cache/$$t" ]; then \
+			mkdir -p "testdata/fuzz/$$t"; \
+			cp -n "$$cache/$$t"/* "testdata/fuzz/$$t/" 2>/dev/null || true; \
+		fi; \
+	done; \
+	echo "==> Done. Commit new files in testdata/fuzz to keep them in the corpus."
 
 .PHONY: clean-fuzzing
 clean-fuzzing: ## Cleans up the go test + fuzzing cache
