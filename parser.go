@@ -77,12 +77,18 @@ func (p *Parser) Parse() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if p.s.err != nil {
+		return nil, p.s.err
+	}
 	if tok != Ident {
 		return nil, fmt.Errorf("found %q, expected an ident as a first part", lit)
 	}
 	key = lit
 
 	tok, lit = p.scanIgnoreWSAndComments()
+	if p.s.err != nil {
+		return nil, p.s.err
+	}
 	if tok != CurlyBraceOpen {
 		return nil, fmt.Errorf("found %q, expected a curly brace as second part (to open up the first level)", lit)
 	}
@@ -150,6 +156,9 @@ func (p *Parser) parseMap() (map[string]any, error) {
 			//			are handled by scanIgnoreWSAndComments() already
 			//	- CurlyBraceClose
 		default:
+			if tok == EOF && p.s.err != nil {
+				return nil, p.s.err
+			}
 			if closeSection() {
 				return m, nil
 			}
@@ -172,6 +181,9 @@ func (p *Parser) parseMap() (map[string]any, error) {
 			// The default statement would also cover tokens like:
 			//	- CurlyBraceClose
 		default:
+			if tok == EOF && p.s.err != nil {
+				return nil, p.s.err
+			}
 			if closeSection() {
 				return m, nil
 			}
@@ -186,6 +198,9 @@ func (p *Parser) scanIdentSurroundedQuotationMark() (Token, string, error) {
 	for {
 		tok, lit := p.scan(true)
 		if tok == EOF && !terminated {
+			if p.s.err != nil {
+				return tok, "", p.s.err
+			}
 			return tok, "", ErrNotValidFormat
 		}
 		if tok == QuotationMark && !escaped {
