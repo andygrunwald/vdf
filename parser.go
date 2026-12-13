@@ -75,10 +75,10 @@ func (p *Parser) scanIgnoreWSAndComments() (Token, string) {
 // Parse is the main entry point of the vdf parser.
 // If parsed the complete VDF content and returns
 // a map as a key / value pair.
-// The value is a string (normal value) or a map[string]interface{}
+// The value is a string (normal value) or a map[string]any
 // again if there is a nested structure.
-func (p *Parser) Parse() (map[string]interface{}, error) {
-	m := make(map[string]interface{})
+func (p *Parser) Parse() (map[string]any, error) {
+	m := make(map[string]any)
 	key := ""
 
 	// The first part is a simple ident (as a main map key)
@@ -117,8 +117,8 @@ func (p *Parser) scanMapKey() (Token, string, error) {
 	return Illegal, lit, nil
 }
 
-func (p *Parser) parseMap() (map[string]interface{}, error) {
-	m := make(map[string]interface{})
+func (p *Parser) parseMap() (map[string]any, error) {
+	m := make(map[string]any)
 	key := ""
 
 	// The first part should be a open curly brace
@@ -218,12 +218,12 @@ func (p *Parser) scanIdentSurroundedQuotationMark() (Token, string, error) {
 }
 
 // VDF files can contain duplicates of keys, when this occurs we need to merge the existing map and the returned map
-func mergeMap(m, r map[string]interface{}, key string) map[string]interface{} {
+func mergeMap(m, r map[string]any, key string) map[string]any {
 	if _, ok := m[key]; !ok {
 		m[key] = r
 	} else {
 		for k, v := range r {
-			if t, ok := m[key].(map[string]interface{}); ok {
+			if t, ok := m[key].(map[string]any); ok {
 				t[k] = v
 			}
 		}

@@ -15,7 +15,7 @@ import (
 func TestParser_ParseStatement(t *testing.T) {
 	var tests = []struct {
 		s   string
-		m   map[string]interface{}
+		m   map[string]any
 		err error
 	}{
 		// Single field statement
@@ -25,8 +25,8 @@ func TestParser_ParseStatement(t *testing.T) {
 	"TimeNextStatsReport"      "1234567890"
 	"ContentStatsID"           "-7123456789012345678"
 }`,
-			m: map[string]interface{}{
-				"Example": map[string]interface{}{
+			m: map[string]any{
+				"Example": map[string]any{
 					"TimeNextStatsReport": "1234567890",
 					"ContentStatsID":      "-7123456789012345678",
 				},
@@ -49,14 +49,14 @@ func TestParser_ParseStatement(t *testing.T) {
    "player"    "3"
  }
 }`,
-			m: map[string]interface{}{
-				"Root": map[string]interface{}{
+			m: map[string]any{
+				"Root": map[string]any{
 					"attr1": "hey-ho",
 					"attr2": "ho-hey",
-					"map1": map[string]interface{}{
+					"map1": map[string]any{
 						"foo": "Q79v5tbar",
 					},
-					"data": map[string]interface{}{
+					"data": map[string]any{
 						"val":    "1",
 						"map":    "2",
 						"player": "3",
@@ -80,14 +80,14 @@ func TestParser_ParseStatement(t *testing.T) {
    "pl\"ayer"    "3"
  }
 }`,
-			m: map[string]interface{}{
-				"Root": map[string]interface{}{
+			m: map[string]any{
+				"Root": map[string]any{
 					"attr1": "hey-ho",
 					"attr2": "ho",
-					"map1": map[string]interface{}{
+					"map1": map[string]any{
 						"foo": "Q79v5tbar",
 					},
-					"data": map[string]interface{}{
+					"data": map[string]any{
 						"v\\al":    "1",
 						"map":      "2",
 						"pl\"ayer": "3",
@@ -112,14 +112,14 @@ func TestParser_ParseStatement(t *testing.T) {
    "pl\"ayer"    "3"
  }
 }`,
-			m: map[string]interface{}{
-				"Root": map[string]interface{}{
+			m: map[string]any{
+				"Root": map[string]any{
 					"attr1": "hey-ho",
 					"attr2": "ho",
-					"map1": map[string]interface{}{
+					"map1": map[string]any{
 						"foo": "Q79v5tbar",
 					},
-					"data": map[string]interface{}{
+					"data": map[string]any{
 						"v\\al":    "1",
 						"map":      "2",
 						"pl\"ayer": "3",
@@ -146,14 +146,14 @@ func TestParser_ParseStatement(t *testing.T) {
    "pl\"ayer"    "3"
  }
 }`,
-			m: map[string]interface{}{
-				"Root": map[string]interface{}{
+			m: map[string]any{
+				"Root": map[string]any{
 					"attr1": "hey-ho",
 					"attr2": "ho",
-					"map1": map[string]interface{}{
+					"map1": map[string]any{
 						"foo": "Q79v5tbar",
 					},
-					"data": map[string]interface{}{
+					"data": map[string]any{
 						"v\\al":    "1",
 						"map":      "2",
 						"pl\"ayer": "3",
@@ -168,8 +168,8 @@ func TestParser_ParseStatement(t *testing.T) {
  attr1       "hey-ho"
  "attr2"       ho
 }`,
-			m: map[string]interface{}{
-				"Root": map[string]interface{}{
+			m: map[string]any{
+				"Root": map[string]any{
 					"attr1": "hey-ho",
 					"attr2": "ho",
 				},
@@ -187,9 +187,9 @@ func TestParser_ParseStatement(t *testing.T) {
    "attr2" "world"
  }
 }`,
-			m: map[string]interface{}{
-				"Root": map[string]interface{}{
-					"map": map[string]interface{}{
+			m: map[string]any{
+				"Root": map[string]any{
+					"map": map[string]any{
 						"attr1": "hello",
 						"attr2": "world",
 					},
@@ -216,28 +216,28 @@ func TestParser_Parse(t *testing.T) {
 	tests := []struct {
 		name     string
 		fileName string
-		want     func(got map[string]interface{}, err error)
+		want     func(got map[string]any, err error)
 	}{
 		{
 			name:     "empty file",
 			fileName: "testdata/empty.vdf",
-			want: func(got map[string]interface{}, err error) {
+			want: func(got map[string]any, err error) {
 				require.Error(t, err)
 			},
 		},
 		{
 			name:     "corrupted file",
 			fileName: "testdata/corrupted.vdf",
-			want: func(got map[string]interface{}, err error) {
+			want: func(got map[string]any, err error) {
 				require.True(t, errors.Is(err, ErrNotValidFormat))
 			},
 		},
 		{
 			name:     "ok",
 			fileName: "testdata/ok.vdf",
-			want: func(got map[string]interface{}, err error) {
+			want: func(got map[string]any, err error) {
 				require.NoError(t, err)
-				saveFile := got["SaveFile"].(map[string]interface{})
+				saveFile := got["SaveFile"].(map[string]any)
 				require.Equal(t, "ciccio", saveFile["team1"])
 				require.Equal(t, "pasticcio", saveFile["team2"])
 			},
@@ -247,24 +247,24 @@ func TestParser_Parse(t *testing.T) {
 		{
 			name:     "gamestate_integration_consolesample",
 			fileName: "testdata/gamestate_integration_consolesample.cfg",
-			want: func(got map[string]interface{}, err error) {
+			want: func(got map[string]any, err error) {
 				require.NoError(t, err)
-				expected := map[string]interface{}{
-					"Console Sample v.1": map[string]interface{}{
+				expected := map[string]any{
+					"Console Sample v.1": map[string]any{
 						"uri":       "http://127.0.0.1:3000",
 						"timeout":   "5.0",
 						"buffer":    "0.1",
 						"throttle":  "0.5",
 						"heartbeat": "60.0",
-						"auth": map[string]interface{}{
+						"auth": map[string]any{
 							"token": "CCWJu64ZV3JHDT8hZc",
 						},
-						"output": map[string]interface{}{
+						"output": map[string]any{
 							"precision_time":     "3",
 							"precision_position": "1",
 							"precision_vector":   "3",
 						},
-						"data": map[string]interface{}{
+						"data": map[string]any{
 							"provider":           "1",
 							"map":                "1",
 							"round":              "1",
@@ -284,10 +284,10 @@ func TestParser_Parse(t *testing.T) {
 		{
 			name:     "broken and unsupported comment",
 			fileName: "testdata/broken_comment.cfg",
-			want: func(got map[string]interface{}, err error) {
+			want: func(got map[string]any, err error) {
 				require.NoError(t, err)
-				expected := map[string]interface{}{
-					"Broken Comment Sample v.1": map[string]interface{}{
+				expected := map[string]any{
+					"Broken Comment Sample v.1": map[string]any{
 						"uri":     "http://127.0.0.1:3456",
 						"timeout": "8.0",
 					},
@@ -300,7 +300,7 @@ func TestParser_Parse(t *testing.T) {
 		{
 			name:     "no curly brace",
 			fileName: "testdata/no_curly_brace.vdf",
-			want: func(got map[string]interface{}, err error) {
+			want: func(got map[string]any, err error) {
 				require.Error(t, err)
 			},
 		},
@@ -425,7 +425,7 @@ func TestParser_CommentAtEOF(t *testing.T) {
 	}
 
 	m, _ := NewParser(strings.NewReader("\"a\" {\n// \x00\"leaked\" \"value\"\n}")).Parse()
-	if inner, ok := m["a"].(map[string]interface{}); ok && len(inner) != 0 {
+	if inner, ok := m["a"].(map[string]any); ok && len(inner) != 0 {
 		t.Errorf("commented-out content after a NUL was parsed: %v", inner)
 	}
 }
