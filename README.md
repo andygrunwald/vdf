@@ -108,16 +108,28 @@ $ make test-coverage-html
 
 ### Fuzzing tests
 
-This library implements [Go fuzzing](https://go.dev/security/fuzz/).
-The generated fuzzing corpus is stored in [andygrunwald/vdf-fuzzing-corpus](https://github.com/andygrunwald/vdf-fuzzing-corpus/), to avoid blowing up the size of this repository.
+This library implements [Go fuzzing](https://go.dev/doc/security/fuzz/) for the lexer and the parser (`Fuzz*` functions in `lexer_test.go` and `parser_test.go`).
 
-To run fuzzing locally, execute
+The fuzzing corpus is stored in [`testdata/fuzz/<FuzzTest>/`](testdata/fuzz/).
+Every regular test run (`go test ./...` or `make test`) replays all corpus entries as regression tests.
+CI does exactly that on every pull request and every push to `main`, but it does not fuzz (fuzzing is too expensive on GitHub Actions).
+
+To fuzz locally, run
 
 ```sh
-$ make init-fuzzing   # Clone the corpus into testdata/fuzz
-$ make clean-fuzzing  # Clean the local fuzzing cache
-$ make test-fuzzing   # Execute the fuzzing
+$ make fuzz                  # Fuzz all fuzz tests for 3 minutes in total
+$ make fuzz FUZZ_MINUTES=30  # Fuzz all fuzz tests for 30 minutes in total
 ```
+
+`make fuzz` splits the time evenly across all fuzz tests.
+Afterwards it copies the new inputs that Go found interesting (stored in `$(go env GOCACHE)/fuzz`) into `testdata/fuzz/`.
+Commit them to grow the corpus.
+
+If fuzzing finds a failure, Go writes the failing input to `testdata/fuzz/<FuzzTest>/` and stops.
+Reproduce it with `go test -run=<FuzzTest>/<file name>`, fix the bug and commit the input together with the fix as a regression test.
+
+`make clean-fuzzing` cleans the Go test and fuzzing cache (corpus entries that have not been copied to `testdata/fuzz` are lost).
+Fuzzing requires a platform with coverage instrumentation (amd64 or arm64).
 
 ## Press
 
