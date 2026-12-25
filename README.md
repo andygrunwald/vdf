@@ -1,5 +1,6 @@
 # vdf: A Lexer and Parser for Valves Data Format (known as vdf)
 
+[![Testing](https://github.com/andygrunwald/vdf/actions/workflows/testing.yml/badge.svg?branch=main)](https://github.com/andygrunwald/vdf/actions/workflows/testing.yml)
 [![GoDoc](https://pkg.go.dev/badge/github.com/andygrunwald/vdf/v2?utm_source=godoc)](https://pkg.go.dev/github.com/andygrunwald/vdf/v2)
 [![Go Report Card](https://img.shields.io/badge/go%20report-A+-brightgreen.svg?style=flat)](https://goreportcard.com/report/github.com/andygrunwald/vdf/v2)
 
@@ -187,7 +188,7 @@ A selection of projects that use this library:
 ## VDF parser in other languages
 
 * PHP and JavaScript: [rossengeorgiev/vdf-parser](https://github.com/rossengeorgiev/vdf-parser)
-* PHP: [devinwl/keyvalues-php](https://github.com/devinwl/keyvalues-php)
+* PHP: [wonderfulfrog/keyvalues-php](https://github.com/wonderfulfrog/keyvalues-php)
 * PHP: [lukezbihlyj/vdf-parser](https://github.com/lukezbihlyj/vdf-parser)
 * PHP: [EXayer/vdf-converter](https://github.com/EXayer/vdf-converter)
 * C#: [sanmadjack/VDF](https://github.com/sanmadjack/VDF)
@@ -206,7 +207,7 @@ A selection of projects that use this library:
 * Go: [marshauf/keyvalues](https://github.com/marshauf/keyvalues)
 * Go: [Jleagle/steam-go](https://github.com/Jleagle/steam-go/)
 * Go: [Wakeful-Cloud/vdf](https://github.com/Wakeful-Cloud/vdf)
-* Rust: [LovecraftianHorror/vdf-rs](https://github.com/LovecraftianHorror/vdf-rs)
+* Rust: [CosmicHorrorDev/vdf-rs](https://github.com/CosmicHorrorDev/vdf-rs)
 * Rust: [Corecii/steam_vdf](https://github.com/Corecii/steam_vdf)
 * Other (VS-Code Extension): [cooolbros/vscode-vdf](https://github.com/cooolbros/vscode-vdf)
 * And some more: [Github search for vdf valve](https://github.com/search?p=1&q=vdf+valve&ref=searchresults&type=Repositories&utf8=%E2%9C%93)
@@ -218,4 +219,4 @@ Thank you Ben!
 
 ## License
 
-This project is released under the terms of the [MIT license](http://en.wikipedia.org/wiki/MIT_License).
+This project is released under the terms of the [MIT license](LICENSE).
