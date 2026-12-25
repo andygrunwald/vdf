@@ -96,3 +96,20 @@ func TestParse_ManyCommentLinesStayOffTheStack(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{"a": map[string]any{"k": "v"}}, got)
 }
+
+// The root section follows the same rules as every other section.
+func TestParse_RootFollowsTheSectionRules(t *testing.T) {
+	for _, in := range []string{``, `}`, `{`, `"a"`, `"a" "b"`, `"a" }`, `"a" "`} {
+		_, err := NewParser(strings.NewReader(in)).Parse()
+		require.ErrorIs(t, err, ErrNotValidFormat, "input %q", in)
+	}
+
+	for _, n := range []int{0, 3} {
+		_, err := NewParser(&failAfter{s: `"a"{ }`, n: n}).Parse()
+		require.ErrorContains(t, err, "disk error")
+	}
+
+	got, err := NewParser(strings.NewReader(`"a" [$WIN32] { "k" "v" }`)).Parse()
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{"a": map[string]any{"k": "v"}}, got)
+}

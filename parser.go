@@ -80,13 +80,16 @@ func (p *Parser) Parse() (map[string]any, error) {
 		return nil, err
 	}
 	if tok != Ident {
-		return nil, fmt.Errorf("found %q, expected an ident as a first part", lit)
+		return nil, p.rootError(lit, "an ident as a first part")
 	}
 	key := lit
 
-	tok, lit = p.scanIgnoreWSAndComments()
+	tok, lit, err = p.scanString()
+	if err != nil {
+		return nil, err
+	}
 	if tok != CurlyBraceOpen {
-		return nil, fmt.Errorf("found %q, expected a curly brace as second part (to open up the first level)", lit)
+		return nil, p.rootError(lit, "a curly brace as second part (to open up the first level)")
 	}
 
 	m[key], err = p.parseMap()
@@ -94,6 +97,15 @@ func (p *Parser) Parse() (map[string]any, error) {
 		return nil, err
 	}
 	return m, nil
+}
+
+// rootError reports input that does not open a root section: a read error if one stopped the scanner, else invalid format.
+func (p *Parser) rootError(found, expected string) error {
+	if p.s.err != nil {
+		return p.s.err
+	}
+
+	return fmt.Errorf("%w: found %q, expected %s", ErrNotValidFormat, found, expected)
 }
 
 // scanString returns the next quoted or bare string as an Ident, or the next structural token.
