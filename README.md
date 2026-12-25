@@ -17,6 +17,7 @@ A Lexer, Parser and Writer for [Valves Data Format (known as vdf)](https://devel
 - [Development](#development)
 	- [Unit testing](#unit-testing)
 	- [Fuzzing tests](#fuzzing-tests)
+- [Used by](#used-by)
 - [Press](#press)
 - [VDF parser in other languages](#vdf-parser-in-other-languages)
 - [Inspiration](#inspiration)
@@ -167,6 +168,17 @@ Reproduce it with `go test -run=<FuzzTest>/<file name>`, fix the bug and commit 
 
 `make clean-fuzzing` cleans the Go test and fuzzing cache (corpus entries that have not been copied to `testdata/fuzz` are lost).
 Fuzzing requires a platform with coverage instrumentation (amd64 or arm64).
+
+## Used by
+
+A selection of projects that use this library:
+
+* [CryoByte33/steam-deck-utilities](https://github.com/CryoByte33/steam-deck-utilities): Improves performance and manages storage on the Steam Deck
+* [markus-wa/demoinfocs-golang](https://github.com/markus-wa/demoinfocs-golang): Counter-Strike 2 demo parser (used in its examples)
+* [luskaner/ageServer](https://github.com/luskaner/ageServer): Server for offline multiplayer in Age of Empires
+* [satisfactorymodding/SatisfactoryModManager](https://github.com/satisfactorymodding/SatisfactoryModManager): Mod manager for Satisfactory
+* [ZaparooProject/zaparoo-core](https://github.com/ZaparooProject/zaparoo-core): Core service of Zaparoo
+* [xypwn/filediver](https://github.com/xypwn/filediver): Extracts models, audio, video and textures from Helldivers 2
 
 ## Press
 
