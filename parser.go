@@ -93,6 +93,18 @@ func (p *Parser) Parse() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// Only comments and conditionals may follow the root section. Anything else would be lost silently.
+	tok, lit, err = p.scanString()
+	if err != nil {
+		return nil, err
+	}
+	if p.s.err != nil {
+		return nil, p.s.err
+	}
+	if tok != EOF {
+		return nil, fmt.Errorf("%w: unexpected %q after the root section", ErrNotValidFormat, lit)
+	}
 	return m, nil
 }
 
