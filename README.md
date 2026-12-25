@@ -117,7 +117,7 @@ Keys are written in sorted order, so equal maps produce equal output.
 
 The parser follows Valve's KeyValues reader:
 
-- **Invalid input is an error, never a partial result.** An unterminated section, a key without a value or a stray token returns `vdf.ErrNotValidFormat`; a failing reader returns its read error.
+- **Invalid input is an error, never a partial result.** An unterminated section, a key without a value, a stray token or content after the root section returns `vdf.ErrNotValidFormat`; a failing reader returns its read error.
 - **Unquoted strings** run to the next whitespace, quotation mark or curly brace, so values like `5.0`, `-1` or `|gameinfo_path|.` are read whole.
 - **Platform conditionals** such as `[$WIN32]` are skipped. The entry they guard is kept, whatever the platform.
 - **Duplicate sections are merged recursively.** For duplicate keys, the later value wins.

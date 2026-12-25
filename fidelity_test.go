@@ -45,6 +45,7 @@ func TestParse_Fidelity(t *testing.T) {
 			"conditionals are skipped", `"a"{ "k" "v" [$WIN32] "z" [$OSX||$LINUX] "w" "s" [!$X360] { "x" "y" } [$WIN32] "q" "[$X]" }`,
 			map[string]any{"a": map[string]any{"k": "v", "z": "w", "s": map[string]any{"x": "y"}, "q": "[$X]"}},
 		},
+		{"comment and conditional after the root section", "\"a\"{ \"k\" \"v\" } [$WIN32]\n// end\n", map[string]any{"a": map[string]any{"k": "v"}}},
 		{"duplicate sections merge", `"a"{ "s" {"p" "1"} "s" {"q" "2"} }`, map[string]any{"a": map[string]any{"s": map[string]any{"p": "1", "q": "2"}}}},
 	}
 	for _, tt := range tests {
@@ -63,6 +64,9 @@ func TestParse_RejectsInsteadOfTruncating(t *testing.T) {
 		"key without value":    `"a"{ "k" }`,
 		"dangling key at eof":  `"a"{ "k" "v" "z"`,
 		"single slash":         `"a"{ "k" "v" / "z" "w" }`,
+		"second root section":  `"a"{ "k" "v" } "b"{ "x" "y" }`,
+		"stray closing brace":  `"a"{ "k" "v" } }`,
+		"open quote after end": `"a"{ "k" "v" } "`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := NewParser(strings.NewReader(in)).Parse()
@@ -72,7 +76,7 @@ func TestParse_RejectsInsteadOfTruncating(t *testing.T) {
 }
 
 func TestParse_ReadErrorSurfaces(t *testing.T) {
-	for _, n := range []int{12, 8, 1, 14} {
+	for _, n := range []int{12, 8, 1, 14, 22} {
 		_, err := NewParser(&failAfter{s: `"a"{ "k" "v" "z" "w" }`, n: n}).Parse()
 		require.ErrorContains(t, err, "disk error")
 	}
