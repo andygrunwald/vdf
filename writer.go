@@ -7,6 +7,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // ErrUnsupportedValue is returned by Write for a map that Parse could not have produced.
@@ -15,8 +16,9 @@ var ErrUnsupportedValue = errors.New("unsupported vdf value")
 // Write writes m to w in the format Parse reads, so that parsing the output yields m again.
 //
 // m must hold exactly one key, whose value is a map, like the result of Parse.
-// Every other value is a string or a map[string]any. Keys are written in sorted
-// order, so equal maps produce equal output. Nothing is written to w on error.
+// Every other value is a string or a map[string]any. Keys and strings must be valid
+// UTF-8 without NUL bytes. Keys are written in sorted order, so equal maps produce
+// equal output. Nothing is written to w on error.
 func Write(w io.Writer, m map[string]any) error {
 	if len(m) != 1 {
 		return fmt.Errorf("%w: want exactly one root key, got %d", ErrUnsupportedValue, len(m))
@@ -31,6 +33,11 @@ func Write(w io.Writer, m map[string]any) error {
 		if err := writeSection(&buf, key, root); err != nil {
 			return err
 		}
+	}
+
+	// The parser ends the input at a NUL and replaces invalid UTF-8, so neither would be read back.
+	if bytes.IndexByte(buf.Bytes(), 0) >= 0 || !utf8.Valid(buf.Bytes()) {
+		return fmt.Errorf("%w: a key or value holds a NUL byte or invalid UTF-8", ErrUnsupportedValue)
 	}
 
 	_, err := w.Write(buf.Bytes())
