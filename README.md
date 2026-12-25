@@ -112,6 +112,7 @@ if err := vdf.Write(os.Stdout, m); err != nil {
 ```
 
 The map must hold exactly one root key whose value is a map, and every other value must be a `string` or a `map[string]any`.
+Keys and strings must be valid UTF-8 without NUL bytes.
 Otherwise `Write` returns `vdf.ErrUnsupportedValue` and writes nothing.
 Keys are written in sorted order, so equal maps produce equal output.
 

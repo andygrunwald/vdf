@@ -70,11 +70,14 @@ func TestWrite_RoundTripTestdata(t *testing.T) {
 
 func TestWrite_Unsupported(t *testing.T) {
 	cases := map[string]map[string]any{
-		"nil map":      nil,
-		"two roots":    {"a": map[string]any{}, "b": map[string]any{}},
-		"string root":  {"a": "b"},
-		"int value":    {"a": map[string]any{"k": 1}},
-		"nested slice": {"a": map[string]any{"k": map[string]any{"j": []string{}}}},
+		"nil map":       nil,
+		"two roots":     {"a": map[string]any{}, "b": map[string]any{}},
+		"string root":   {"a": "b"},
+		"int value":     {"a": map[string]any{"k": 1}},
+		"nested slice":  {"a": map[string]any{"k": map[string]any{"j": []string{}}}},
+		"NUL in value":  {"a": map[string]any{"k": "x\x00y"}},
+		"NUL in key":    {"a": map[string]any{"x\x00y": "v"}},
+		"invalid UTF-8": {"a": map[string]any{"k": "\xff"}},
 	}
 	for name, m := range cases {
 		t.Run(name, func(t *testing.T) {
